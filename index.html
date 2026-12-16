@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雷諾數實驗室｜流體操作模擬</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="design.css">
+</head>
+<body>
+<header>
+<h1><svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke-linecap="round" stroke-width="3.8" aria-hidden="true"><path d="M4 14Q10 5 20 12T36 10" stroke="#85ebff"/><path d="M4 22Q10 13 20 20T36 18" stroke="#4fbbff"/><path d="M4 30Q10 21 20 28T36 26" stroke="#497afa"/></svg>雷諾數實驗室</h1>
+<nav><button id="sim" class="current" data-icon="box">操作模擬</button><button id="book" data-icon="book">實驗紀錄 <span id="num">0</span></button><button id="math" data-icon="calc">計算練習</button></nav>
+<div class="end"><button id="guide" data-icon="help" aria-label="實驗指南" title="實驗指南"></button><button id="reset" data-icon="reset" title="重新開始"><span>重新開始</span></button></div>
+</header>
+<main>
+<aside>
+<div class="intro"><div><h2>操作引導</h2><b id="counter"></b></div><div class="track"><div id="bar"></div></div></div>
+<ol id="steps"></ol>
+<div id="status"><div><span>原水儲槽</span><b id="tank">空</b></div><div><span>實驗水槽</span><b id="upper">空</b></div><div><span>玻璃管</span><b id="airState">待排氣</b></div></div>
+</aside>
+<div class="workspace">
+<section class="stage">
+<canvas id="machine3d" aria-label="3D 雷諾數機台，拖曳旋轉，滾輪縮放"></canvas>
+<div id="markers"></div>
+<button id="inspect">注入管與整流板 ⤢</button>
+<div id="partNote" hidden><button id="backPart">返回</button><b>染色液注入管</b>　細尖出口便於控制染料流量，讓色線沿玻璃管中心進入。<br><b>多孔整流板</b>　V4 進水穿過小孔後分散，減少水流擾動，方便觀察色線。</div>
+<div id="overflowDetail" hidden><span>漏斗入口</span></div>
+<div id="views" aria-label="切換視角"><button data-view="all" data-icon="box">全機</button><button data-view="pump">馬達<span>與閥門</span></button><button data-view="overflow">溢流<span>剖視</span></button><button data-view="vent">排氣閥</button><button data-view="meter">流量計</button><button data-view="tube">玻璃管</button><button data-view="drain">排水</button></div>
+<div class="tools"><button id="expandedMath" data-icon="calc" title="計算練習" aria-label="計算練習"></button><button id="tags" data-icon="tag" title="顯示或隱藏標籤" aria-label="閥門標籤" aria-pressed="true"></button><button id="full" data-icon="full" title="展開畫面" aria-label="展開畫面"></button></div>
+<div id="camera"><button data-zoom=".82" aria-label="放大" data-icon="plus"></button><button data-zoom="1.22" aria-label="縮小" data-icon="minus"></button><button id="home" data-icon="home" title="重設視角" aria-label="重設視角"></button></div>
+<div id="drainLevels" hidden>
+ <label>實驗水槽 <b id="upperPct">0%</b><progress id="upperBar" max="100" value="0"></progress></label>
+ <label>原水儲槽 <b id="rawPct">0%</b><progress id="rawBar" max="100" value="0"></progress></label>
+</div>
+<div class="hud"><div><span data-icon="water">流量計</span><b id="flowRead">0.00</b> L/min</div><div><span data-icon="temp">水溫</span><b id="tempRead">—</b> °C</div><div id="levelPanel" hidden><span id="levelLabel">水位</span><b id="levelRead">0%</b><progress id="levelBar" aria-labelledby="levelLabel" value="0" max="100"></progress></div></div>
+<div class="hint" data-icon="mouse">拖曳旋轉 · 滾輪縮放 · 點選零件操作</div>
+<div id="sceneError" hidden>無法顯示 3D 畫面，請使用下方控制台操作。</div>
+</section>
+<section id="dock">
+<div class="dockhead"><h2 data-icon="sliders">機台控制</h2><span id="message" role="status"></span></div>
+<div id="controls"></div>
+<div id="observe" hidden>
+<label>V5 開度 <output id="qValue"></output><input type="range" id="flow" min="0" max="12" step=".05" value="0"></label>
+<button id="returnValve" data-action="V6" aria-pressed="false">V6 回水已關</button>
+<label>染料閥 <output id="dyeValue"></output><input type="range" id="dye" min="0" max="100" value="0"></label>
+<select id="judgment" aria-label="觀察到的流況"><option value="">選擇觀察流況</option><option>層流</option><option>過渡流</option><option>紊流</option><option>無法判斷</option></select>
+<button id="record" class="primary" data-icon="plus">記錄數據</button>
+</div>
+</section>
+</div>
+</main>
+<dialog id="panel">
+<div class="dialogHead"><h2 id="title"></h2><button id="close" data-icon="x" aria-label="關閉"></button></div>
+<section id="records" hidden></section>
+<section id="calcSection" hidden>
+<label>練習資料 <select id="recordSelect"></select></label>
+<p id="practiceNote"></p>
+<p id="constants"></p><form id="calcForm"><div id="calcSteps"></div>
+<p id="calcFeedback" role="status"></p><button id="checkCalc" class="primary">檢查計算結果</button>
+<button id="finishCalc" type="button">返回模擬</button></form></section>
+<section id="info" hidden>
+<h3>操作機台</h3><p>依照引導操作。點選模型把手、編號或控制台按鈕即可操作閥門。拖曳旋轉，切換上方視角查看零件。</p>
+<h3>觀察補水</h3><p>V1 控制原水儲槽補水，目標為八分滿。實驗水槽的水位以溢流口為 100%。注水時若關閉 V2 或 V4，水位會停在當下高度。兩閥都開啟後才繼續注水。</p>
+<h3>溢流回水</h3><p>水位到達漏斗口且持續供水時，多餘的水沿溢流管回到下方原水儲槽。選「溢流」可看入口特寫和管內水流示意。這條管路不經過浮子流量計，即使流量計顯示 0，也能看見溢流。</p>
+<h3>玻璃管排氣與回水</h3><p>水位到達溢流口後，打開三通上方的 V7。等玻璃管內的氣泡排完，關閉 V7。接著先開下方的 V5，再開 V6，水就會經浮子流量計回到原水儲槽。</p>
+<h3>調整流量</h3><p>在「流量計」視角上下拖曳紅色手輪，或用 V5 滑桿調整開度。觀察浮子升降和左下角的流量讀值。關閉 V6 時，V5 保留原開度，流量歸零。模擬將 V5 開度對應到 0–12 L/min 的示例量程。</p>
+<h3>觀察深藍色染料</h3><p>自由調整流量，再緩慢打開染料閥。先判斷色線的形狀，再記錄數據。染料注入過快也會擾動色線。水槽染色呈現這台機器的教學情境，不能單憑水槽顏色判斷流況。</p>
+<h3>計算練習</h3><p>量完水溫後，開啟「計算練習」即可帶入目前的水溫與流量，不必先記錄數據。也可以改選範例或實驗紀錄。同一組水溫和流量的填答會保留到本次模擬結束。</p>
+<h3>比對雷諾數 Re</h3><p>層流 Re &lt; 2100，過渡流 2100 ≤ Re ≤ 4000，紊流 Re &gt; 4000。依講義分區，實際轉變受擾動影響。模擬採管內徑 50 mm、密度 1 g/cm³，黏度依<a href="https://www.antpedia.com/news/60/n-2918260.html" target="_blank" rel="noopener">水溫</a>選用近似值。</p>
+<h3>關機與關閥</h3><p>第 10 步先關 V6 回水閥，再關 V5 調流閥，接著關馬達，最後關電源。</p><p>第 11 步依序關閉染料閥、V4、V3、V2。已關閉的閥門會自動跳過。</p>
+<h3>排水與復歸</h3><p>第 12 步先開 V10，將原水儲槽的水排入下水道。保持 V10 開啟，再開 V9，讓實驗水槽的水回到原水儲槽。等兩槽水位都降到 0%，關閉 V9 和 V10，完成復歸檢查。</p><p>水槽容量比例與排水時間為教學示意。</p>
+<p>模擬中，原水儲槽先補水到 80%，其中一半送往實驗水槽，回排後恢復至 80%。兩槽容量比例與排水時間為教學示意值。</p>
+<p class="notice">本頁為教學模擬。V8 用途待教師核對，實機操作請依教師指示。</p></section>
+<section id="restart" hidden><p>重新開始會清除本次的紀錄和計算。</p><button class="primary" id="confirmReset">確認重新開始</button></section>
+</dialog>
+<script src="vendor/three.min.js"></script><script src="app.js"></script><script src="scene3d.js"></script>
+</body></html>
