@@ -452,6 +452,7 @@ function valve(id,x,y,z,axis='x'){
  clickable(g,id);valves[id]=arm
 }
 valve('V1',-.67,1.368,.008,'z');valve('V2',1.051,.48,.28);
+valves.V1.rotation.z=-pi/2;
 valve('V3',1.055,1.176,.284);valve('V4',1.66,1.509,.284);
 valve('V5',-1.68,.5,.244,'y');valve('V6',-1.165,1.342,.244);
 valve('V7',teeX,2.758,teeZ,'y');
@@ -719,7 +720,7 @@ function draw(ms){
  }
  for(const [id,arm] of Object.entries(valves)){
  let angle=v[id]?(id==='V3'?pi/4:pi/2):0;
- if(id==='V1')angle=v.V1?-pi/2:0;
+ if(id==='V1')angle=v.V1?0:-pi/2;
  if(id==='V7')angle=v.V7?-pi:-pi/2;
  if(id==='V9')angle=v.V9?0:-pi/2;
  if(id==='V10')angle=v.V10?pi/2:pi;
