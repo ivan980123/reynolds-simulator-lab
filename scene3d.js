@@ -33,7 +33,7 @@ const brushed=texture(768,512,(c,w,h)=>{
  for(let y=0;y<h;y++){c.fillStyle='rgba(50,72,90,'+(.038+.037*Math.sin(y*63.3))+')';c.fillRect(0,y,w,1)}
 });
 frame.map=brushed;frame.metalness=.59;frame.color.set(0xe2eaf5);
-const glass=material(0x54c9d0,.26,.1,{transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
+const glass=material(0xd9f1f7,.12,.12,{transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide});
 const rim=material(0x5a95aa,.3,.24,{transparent:true,opacity:.66,depthWrite:false});
 const liquid=()=>material(0x176fc2,.08,.24,{transparent:true,opacity:.66,depthWrite:false});
 const hit=[],geos=new Map();
