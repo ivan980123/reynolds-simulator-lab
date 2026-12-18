@@ -740,10 +740,9 @@ function draw(ms){
  lastLevel=raw;
  returnDrain(t,v.V9?up:0,.38+raw*.59);
  floorDrain(t,v.V10?raw:0,.033);
- const rawOverflow=state.step===1&&state.tank&&v.V1;
- const rawFill=rawOverflow?.72:raw*.59;
+ const rawFill=raw*.59+state.spillAmount*.13;
  drawInlet(t,.38+rawFill);
- drawRawSpill(t,rawOverflow,state.spillAmount);
+ drawRawSpill(t,state.step===1&&state.tank&&state.spillAmount>0,state.spillAmount);
  drawRecirculation(t);
  fitSurface(tankFloor+up*(overflow.top-tankFloor));
  for(const [m,floor,fill] of [[lower,.38,rawFill],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){

@@ -49,14 +49,14 @@ function isFilling(){
  return state.step===6&&state.tank&&state.motor&&v.V2&&v.V4&&!state.upper;
 }
 function showLevels(){
- const raw=Math.ceil(reservoirLevel()*80),upper=Math.ceil(state.upperLevel*100);
+ const raw=Math.min(100,Math.ceil((reservoirLevel()+state.spillAmount*.25)*80)),upper=Math.ceil(state.upperLevel*100);
  const drainStage=state.step===drainStep;
  $('drainLevels').hidden=!drainStage;
  if(drainStage){
    $('rawPct').textContent=raw+'%';$('upperPct').textContent=upper+'%';
    $('rawBar').value=raw;$('upperBar').value=upper;
  }
- $('tank').textContent=reservoirLevel()>=1?'八分滿':raw?raw+'%':'空';
+ $('tank').textContent=state.spillAmount?'溢流 '+raw+'%':reservoirLevel()>=1?'八分滿':raw?raw+'%':'空';
  $('upper').textContent=isOverflowing()?'溢流回水中':state.upper?'達溢流口':state.upperLevel?upper+'%':'空';
  const lower=state.step===1;
  $('levelPanel').hidden=!lower&&state.step!==6;
@@ -65,7 +65,7 @@ function showLevels(){
  $('levelLabel').textContent=lower?'原水儲槽':'實驗水槽';
  $('levelRead').textContent=pct+'%';
  $('levelBar').value=pct;
- $('levelBar').max=lower?80:100;
+ $('levelBar').max=lower&&!state.spillAmount?80:100;
 }
 function toggleFillValve(id){
  // Freeze the last displayed level and discard the old animation clock.
@@ -191,7 +191,7 @@ function task(){
  case 0:return ['確認 V1 至 V7、V9、V10 都在關閉位置，再開始補水。','檢查所有閥門'];
  case 1:
  if(state.tank&&v.V1)return ['水位已達八分滿，水正從原水儲槽四周溢出。請先關閉 V1。','V1'];
- if(state.tank&&state.spillAmount)return ['V1 已關閉。請開啟 V10 排除溢水，水位回到八分滿後才能繼續。','V10'];
+ if(state.tank&&state.spillAmount)return [v.V10?'V10 正在排水，水位回到八分滿後會自動停止。':'V1 已關閉。請開啟 V10 排除溢水，水位回到八分滿後才能繼續。','V10'];
  if(state.tank)return ['水位已回到八分滿，可以繼續操作。','量測水溫'];
  if(v.V1)return ['原水儲槽補水中，關閉 V1 可暫停。目標為八分滿。',''];
  return [state.totalWater?'補水已暫停。重開 V1 從目前水位繼續。':'開啟 V1，讓原水儲槽補水至八分滿。','V1'];
