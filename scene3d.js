@@ -136,6 +136,8 @@ function fitSurface(height){
  waterPoints.needsUpdate=true;
 }
 const lower=box(-.21,.362,0,1.83,1,.796,liquid());
+const rawSpill=box(-.67,.74,.459,.085,.72,.012,material(0x168be8,.04,.16,{transparent:true,opacity:.82,depthWrite:false}));
+const rawSpillDrops=Array.from({length:4},()=>cyl(-.67,.5,.459,.009,.035,'y',material(0xa9edff,.02,.12,{emissive:0x174f78})));
 for(const x of [-1.165,.745])box(x,.731,0,.052,.804,.89,glass);
 box(-.21,.35,0,1.94,.05,.9,glass);
 box(-.21,.735,-.425,1.938,.8,.03,glass);
@@ -208,12 +210,20 @@ const feed=cyl(-.67,0,.14,.024,1,'y',material(0x219de6,.08,.18,{transparent:true
 const feedDrops=Array.from({length:5},()=>cyl(-.67,0,.16,.007,.021,'y',material(0xa7ebff)));
 function drawInlet(t,surface){
  const height=1.225-surface;
- feed.visible=v.V1&&!state.tank;
+ feed.visible=v.V1;
  feed.position.y=surface+height/2;feed.scale.y=height;
  feedDrops.forEach((drop,i)=>{
    drop.visible=feed.visible;
    const phase=(t*1.6+i/5)%1;
    drop.position.y=1.225-height*phase*phase;
+ });
+}
+function drawRawSpill(t,active){
+ rawSpill.visible=active;
+ rawSpillDrops.forEach((drop,i)=>{
+   drop.visible=active;
+   const phase=(t*1.7+i/rawSpillDrops.length)%1;
+   drop.position.y=1.1-.7*phase;
  });
 }
 for(const y of [.91,1.17,1.38])collar(1.873,y,.284,'y',.073);
@@ -723,10 +733,13 @@ function draw(ms){
  lastLevel=raw;
  returnDrain(t,v.V9?up:0,.38+raw*.59);
  floorDrain(t,v.V10?raw:0,.033);
- drawInlet(t,.38+raw*.59);
+ const rawOverflow=state.step===1&&state.tank&&v.V1;
+ const rawFill=rawOverflow?.72:raw*.59;
+ drawInlet(t,.38+rawFill);
+ drawRawSpill(t,rawOverflow);
  drawRecirculation(t);
  fitSurface(tankFloor+up*(overflow.top-tankFloor));
- for(const [m,floor,fill] of [[lower,.38,raw*.59],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){
+ for(const [m,floor,fill] of [[lower,.38,rawFill],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){
  m.visible=fill>0;m.scale.y=Math.max(.001,fill);m.position.y=floor+fill/2
  }
  for(const [id,arm] of Object.entries(valves)){

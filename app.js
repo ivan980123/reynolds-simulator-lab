@@ -45,7 +45,7 @@ function isOverflowing(){
  return state.upper&&state.tank&&state.power&&state.motor&&v.V2&&v.V4;
 }
 function isFilling(){
- if(state.step===1)return v.V1&&!state.tank;
+ if(state.step===1)return v.V1;
  return state.step===6&&state.tank&&state.motor&&v.V2&&v.V4&&!state.upper;
 }
 function showLevels(){
@@ -86,7 +86,7 @@ function toggleFillValve(id){
    previous=now;
    state[key]=Math.min(1,state[key]+elapsed/duration);
    showLevels();
-   if(state[key]<1)fillFrame=requestAnimationFrame(fill);
+   if(state[key]<1||(lower&&v.V1))fillFrame=requestAnimationFrame(fill);
    else if(lower){render();notify(task()[0])}
    else advance();
  }
@@ -175,7 +175,7 @@ function task(){
  switch(state.step){
  case 0:return ['確認 V1 至 V7、V9、V10 都在關閉位置，再開始補水。','檢查所有閥門'];
  case 1:
- if(state.tank)return ['水位已達八分滿，請關閉 V1。','V1'];
+ if(state.tank)return ['水位已達八分滿，請關閉 V1。若持續開啟，水會溢出原水儲槽。','V1'];
  if(v.V1)return ['原水儲槽補水中，關閉 V1 可暫停。目標為八分滿。',''];
  return [state.totalWater?'補水已暫停。重開 V1 從目前水位繼續。':'開啟 V1，讓原水儲槽補水至八分滿。','V1'];
  case 2:return ['選擇模擬水溫並記下讀值。','量測水溫'];
