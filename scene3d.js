@@ -33,9 +33,9 @@ const brushed=texture(768,512,(c,w,h)=>{
  for(let y=0;y<h;y++){c.fillStyle='rgba(50,72,90,'+(.038+.037*Math.sin(y*63.3))+')';c.fillRect(0,y,w,1)}
 });
 frame.map=brushed;frame.metalness=.59;frame.color.set(0xe2eaf5);
-const glass=material(0x8dd9f8,.26,.1,{transparent:true,opacity:.135,depthWrite:false,side:T.DoubleSide});
+const glass=material(0x54c9d0,.26,.1,{transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
 const rim=material(0x5a95aa,.3,.24,{transparent:true,opacity:.66,depthWrite:false});
-const liquid=()=>material(0x42b7ed,.08,.24,{transparent:true,opacity:.43,depthWrite:false});
+const liquid=()=>material(0x176fc2,.08,.24,{transparent:true,opacity:.66,depthWrite:false});
 const hit=[],geos=new Map();
 function mesh(geo,m,x,y,z,parent=scene){const o=new T.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o}
 function geo(key,fn){if(!geos.has(key))geos.set(key,fn());return geos.get(key)}
@@ -374,7 +374,7 @@ for(const y of [2.796,3.058])cyl(1.927,y,.115,.134,.028);
 cyl(1.927,3.089,.115,.043,.044,'y',rubber);
 const dyeWheel=group(1.927,2.695,.196);
 ring(0,0,0,.069,.012,blue,dyeWheel);box(0,0,0,.14,.017,.017,blue,dyeWheel);
-clickable(dyeWheel,'關閉染料閥');
+clickable(dyeWheel,'染料旋鈕');
 // The glass tube meets a tee. Only the upward branch is vented by V7.
 const teeX=-1.335,teeY=2.43,teeZ=.122,ventTop=2.948;
 pipe([[-1.105,2.174,teeZ],[-1.21,2.174,teeZ],[-1.21,teeY,teeZ],[teeX,teeY,teeZ]],.04,chrome,.055);
@@ -664,12 +664,13 @@ let drag=null;
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,a:goal[5],b:goal[6],moved:false,
-       wheel:canAdjustV5()&&pick(e)==='V5',start:+$('flow').value};
+       wheel:canAdjustV5()&&pick(e)==='V5',dyeWheel:pick(e)==='染料旋鈕',
+       start:+$('flow').value,dyeStart:+$('dye').value};
 };
 canvas.onpointermove=e=>{
  if(!drag){
    const id=pick(e);
-   canvas.style.cursor=id==='V5'&&canAdjustV5()?'ns-resize':id?'pointer':'grab';return
+   canvas.style.cursor=id==='V5'&&canAdjustV5()?'ns-resize':id==='染料旋鈕'?'ew-resize':id?'pointer':'grab';return
  }
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(Math.hypot(dx,dy)>4)drag.moved=true;
@@ -677,10 +678,14 @@ canvas.onpointermove=e=>{
    canvas.style.cursor='ns-resize';
    adjustV5(T.MathUtils.clamp(drag.start-dy*maxFlow/180,0,maxFlow));return
  }
+ if(drag.moved&&drag.dyeWheel){
+   canvas.style.cursor='ew-resize';
+   setDye(T.MathUtils.clamp(drag.dyeStart+dx*100/150,0,100));updateFlow();notify(flowHint(),!!values().q&&values().d>60);return
+ }
  if(drag.moved){canvas.style.cursor='grabbing';goal[5]=drag.a-dx*.009;goal[6]=T.MathUtils.clamp(drag.b+dy*.006,-.06,1.29)}
 };
 canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{if(drag&&!drag.moved){const id=pick(e);if(id==='injection')setView(id);else if(id)action(id)}drag=null;canvas.style.cursor='grab'};
+canvas.onpointerup=e=>{if(drag&&!drag.moved){const id=pick(e);if(id==='injection')setView(id);else if(id==='染料旋鈕')action('關閉染料閥');else if(id)action(id)}drag=null;canvas.style.cursor='grab'};
 canvas.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(e.deltaY*.001))},{passive:false});
 let previous=0,last='',until=0,lastLevel=-1;
 function draw(ms){
@@ -714,6 +719,7 @@ function draw(ms){
  }
  for(const [id,arm] of Object.entries(valves)){
  let angle=v[id]?(id==='V3'?pi/4:pi/2):0;
+ if(id==='V1')angle=v.V1?-pi/2:0;
  if(id==='V7')angle=v.V7?-pi:-pi/2;
  if(id==='V9')angle=v.V9?0:-pi/2;
  if(id==='V10')angle=v.V10?pi/2:pi;
