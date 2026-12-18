@@ -193,6 +193,17 @@ cyl(1.6,.658,.47,.095,.096,'z',chrome);
 pipe([[.75,.48,.28],[1.27,.48,.28],[1.27,.658,.28],[1.6,.658,.28]],.059);
 pipe([[1.6,.66,.284],[1.873,.66,.284],[1.873,1.509,.284],[1.46,1.509,.284],[1.46,1.63,.284],[1.89,1.63,.284],[1.89,1.91,.284]],.052);
 pipe([[1.873,1.176,.284],[.469,1.176,.284],[.469,1.019,.284]],.048);
+const recircStream=cyl(.469,.8,.284,.022,.1,'y',material(0x168be8,.05,.16,{transparent:true,opacity:.9,depthWrite:false}));
+const recircDrops=Array.from({length:4},()=>cyl(.469,0,.284,.009,.026,'y',material(0xa9edff,.02,.12,{emissive:0x174f78})));
+function drawRecirculation(t){
+ const active=state.motor&&state.tank&&v.V2&&v.V3;
+ const surface=.38+.59*reservoirLevel(),fall=Math.max(.012,1.019-surface);
+ recircStream.visible=active;recircStream.position.y=surface+fall/2;recircStream.scale.y=fall;
+ recircDrops.forEach((drop,i)=>{
+   drop.visible=active;
+   drop.position.y=1.01-fall*((t*1.8+i/recircDrops.length)%1);
+ });
+}
 pipe([[-.67,1.756,-.21],[-.67,1.368,-.21],[-.67,1.368,.14],[-.67,1.225,.14]],.033,chrome,.051);
 const feed=cyl(-.67,0,.14,.024,1,'y',material(0x219de6,.08,.18,{transparent:true,opacity:.85}));
 const feedDrops=Array.from({length:5},()=>cyl(-.67,0,.16,.007,.021,'y',material(0xa7ebff)));
@@ -714,6 +725,7 @@ function draw(ms){
  returnDrain(t,v.V9?up:0,.38+raw*.59);
  floorDrain(t,v.V10?raw:0,.033);
  drawInlet(t,.38+raw*.59);
+ drawRecirculation(t);
  fitSurface(tankFloor+up*(overflow.top-tankFloor));
  for(const [m,floor,fill] of [[lower,.38,raw*.59],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){
  m.visible=fill>0;m.scale.y=Math.max(.001,fill);m.position.y=floor+fill/2
