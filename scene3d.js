@@ -136,7 +136,6 @@ function fitSurface(height){
  waterPoints.needsUpdate=true;
 }
 const lower=box(-.21,.362,0,1.83,1,.796,liquid());
-lower.material.opacity=.68;
 for(const x of [-1.165,.745])box(x,.731,0,.052,.804,.89,glass);
 box(-.21,.35,0,1.94,.05,.9,glass);
 box(-.21,.735,-.425,1.938,.8,.03,glass);
@@ -765,6 +764,8 @@ function draw(ms){
    bubbles.instanceMatrix.needsUpdate=true;
  }
  dye(dt,t);
+ lower.material.color.copy(upper.material.color);
+ lower.material.opacity=upper.material.opacity;
  drawOverflow(dt,.38+raw*.59);
  renderer.render(scene,camera);drawDetail();if(!$('markers').hidden)labels()
 }
