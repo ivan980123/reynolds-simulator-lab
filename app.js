@@ -16,7 +16,7 @@ function icon(name){return '<svg width="18" height="18" viewBox="0 0 24 24" fill
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 const viscosity={10:.001308,15:.001139,20:.001005,25:.000890,30:.000797,35:.000719,40:.000653};
 const names={V1:'補水',V2:'入口',V3:'迴流',V4:'進水',V5:'調流',V6:'回水',V7:'排氣',V9:'回排',V10:'排水'};
-const state={step:0,valves:Object.fromEntries(Object.keys(names).map(n=>[n,false])),power:false,motor:false,totalWater:0,upperLevel:0,spillAmount:0,
+const state={step:0,valves:Object.fromEntries(Object.keys(names).map(n=>[n,false])),power:false,motor:false,totalWater:0,upperLevel:0,
  get tank(){return this.totalWater>=1},get upper(){return this.upperLevel>=1},air:true,ventStart:null,records:[],temp:20};
 const steps=['檢查閥門','原水儲槽補水','量測水溫','開啟馬達入口','建立迴流路徑','啟動試車','實驗水槽補水','玻璃管排氣與回水','自由觀察水流','關閉機台','關閉操作閥','排水與復歸'];
 const shutdownStep=steps.length-3,resetStep=steps.length-2,drainStep=steps.length-1;
@@ -45,18 +45,18 @@ function isOverflowing(){
  return state.upper&&state.tank&&state.power&&state.motor&&v.V2&&v.V4;
 }
 function isFilling(){
- if(state.step===1)return v.V1;
+ if(state.step===1)return v.V1&&!state.tank;
  return state.step===6&&state.tank&&state.motor&&v.V2&&v.V4&&!state.upper;
 }
 function showLevels(){
- const raw=Math.min(100,Math.ceil((reservoirLevel()+state.spillAmount*.25)*80)),upper=Math.ceil(state.upperLevel*100);
+ const raw=Math.ceil(reservoirLevel()*80),upper=Math.ceil(state.upperLevel*100);
  const drainStage=state.step===drainStep;
  $('drainLevels').hidden=!drainStage;
  if(drainStage){
    $('rawPct').textContent=raw+'%';$('upperPct').textContent=upper+'%';
    $('rawBar').value=raw;$('upperBar').value=upper;
  }
- $('tank').textContent=state.spillAmount?'溢流 '+raw+'%':reservoirLevel()>=1?'八分滿':raw?raw+'%':'空';
+ $('tank').textContent=reservoirLevel()>=1?'八分滿':raw?raw+'%':'空';
  $('upper').textContent=isOverflowing()?'溢流回水中':state.upper?'達溢流口':state.upperLevel?upper+'%':'空';
  const lower=state.step===1;
  $('levelPanel').hidden=!lower&&state.step!==6;
@@ -65,7 +65,7 @@ function showLevels(){
  $('levelLabel').textContent=lower?'原水儲槽':'實驗水槽';
  $('levelRead').textContent=pct+'%';
  $('levelBar').value=pct;
- $('levelBar').max=lower&&!state.spillAmount?80:100;
+ $('levelBar').max=lower?80:100;
 }
 function toggleFillValve(id){
  // Freeze the last displayed level and discard the old animation clock.
@@ -73,7 +73,7 @@ function toggleFillValve(id){
  fillFrame=null;
  setValve(id,!v[id]);
  const lower=state.step===1;
- if(lower&&state.tank&&!v.V1&&!state.spillAmount)return advance();
+ if(lower&&state.tank&&!v.V1)return advance();
  if(id==='V4'&&v.V4&&!state.upperLevel)window.setView?.('all');
  render();notify(task()[0]);
  if(!isFilling())return;
@@ -84,28 +84,13 @@ function toggleFillValve(id){
    if(!isFilling())return;
    const now=performance.now(),elapsed=now-previous;
    previous=now;
-   const wasFull=state.tank;
    state[key]=Math.min(1,state[key]+elapsed/duration);
-   if(lower&&state.tank&&v.V1)state.spillAmount=Math.min(1,state.spillAmount+elapsed/5000);
-   if(lower&&!wasFull&&state.tank){render();notify(task()[0])}
    showLevels();
-   if(state[key]<1||(lower&&v.V1))fillFrame=requestAnimationFrame(fill);
+   if(state[key]<1)fillFrame=requestAnimationFrame(fill);
    else if(lower){render();notify(task()[0])}
    else advance();
  }
  fillFrame=requestAnimationFrame(fill);
-}
-function drainOverflow(){
- setValve('V10',true);render();notify(task()[0]);
- let previous=performance.now();
- function drain(){
-   const now=performance.now(),elapsed=now-previous;previous=now;
-   state.spillAmount=Math.max(0,state.spillAmount-elapsed/5000);
-   showLevels();
-   if(state.spillAmount>0){fillFrame=requestAnimationFrame(drain);return}
-   fillFrame=null;setValve('V10',false);render();advance();
- }
- fillFrame=requestAnimationFrame(drain);
 }
 let drainFrame=null;
 function isDraining(){
@@ -190,9 +175,7 @@ function task(){
  switch(state.step){
  case 0:return ['確認 V1 至 V7、V9、V10 都在關閉位置，再開始補水。','檢查所有閥門'];
  case 1:
- if(state.tank&&v.V1)return ['水位已達八分滿，水正從原水儲槽四周溢出。請先關閉 V1。','V1'];
- if(state.tank&&state.spillAmount)return [v.V10?'V10 正在排水，水位回到八分滿後會自動停止。':'V1 已關閉。請開啟 V10 排除溢水，水位回到八分滿後才能繼續。','V10'];
- if(state.tank)return ['水位已回到八分滿，可以繼續操作。','量測水溫'];
+ if(state.tank)return ['水位已達八分滿，請關閉 V1。','V1'];
  if(v.V1)return ['原水儲槽補水中，關閉 V1 可暫停。目標為八分滿。',''];
  return [state.totalWater?'補水已暫停。重開 V1 從目前水位繼續。':'開啟 V1，讓原水儲槽補水至八分滿。','V1'];
  case 2:return ['選擇模擬水溫並記下讀值。','量測水溫'];
@@ -275,10 +258,6 @@ function action(a){
    if(!following)return advance();
    render();
    return notify(id+' 已關閉。接著關閉 '+following+'。');
- }
- if(s===1&&state.tank&&!v.V1&&state.spillAmount>0){
-   if(a==='V10'&&!v.V10)return drainOverflow();
-   return notify(task()[0],true);
  }
  if(a==='V9'||a==='V10'){
    if(s!==drainStep)return notify('請在第 12 步排水，先開 V10，再開 V9。',true);

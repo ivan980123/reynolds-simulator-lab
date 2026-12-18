@@ -136,13 +136,6 @@ function fitSurface(height){
  waterPoints.needsUpdate=true;
 }
 const lower=box(-.21,.362,0,1.83,1,.796,liquid());
-const spillSites=[...[-.9,-.45,0,.48].flatMap(x=>[[x,.459],[x,-.459]]),[-1.14,0],[.72,0]];
-const rawSpills=spillSites.map(([x,z])=>{
- const side=Math.abs(x)>1;
- const sheet=box(x,.74,z,side?.012:.085,.72,side?.11:.012,material(0x168be8,.04,.16,{transparent:true,opacity:.82,depthWrite:false}));
- const drops=Array.from({length:3},()=>cyl(x,.5,z,.009,.035,'y',material(0xa9edff,.02,.12,{emissive:0x174f78})));
- return {x,z,sheet,drops};
-});
 for(const x of [-1.165,.745])box(x,.731,0,.052,.804,.89,glass);
 box(-.21,.35,0,1.94,.05,.9,glass);
 box(-.21,.735,-.425,1.938,.8,.03,glass);
@@ -215,22 +208,12 @@ const feed=cyl(-.67,0,.14,.024,1,'y',material(0x219de6,.08,.18,{transparent:true
 const feedDrops=Array.from({length:5},()=>cyl(-.67,0,.16,.007,.021,'y',material(0xa7ebff)));
 function drawInlet(t,surface){
  const height=1.225-surface;
- feed.visible=v.V1;
+ feed.visible=v.V1&&!state.tank;
  feed.position.y=surface+height/2;feed.scale.y=height;
  feedDrops.forEach((drop,i)=>{
    drop.visible=feed.visible;
    const phase=(t*1.6+i/5)%1;
    drop.position.y=1.225-height*phase*phase;
- });
-}
-function drawRawSpill(t,active,amount){
- rawSpills.forEach(({x,z,sheet,drops})=>{
-   sheet.visible=active;sheet.scale.y=.72*(.45+.55*amount);
-   drops.forEach((drop,i)=>{
-   drop.visible=active;
-   const phase=(t*1.7+i/drops.length)%1;
-   drop.position.set(x+.012*Math.sin(t*5+i),1.1-.7*phase,z);
- });
  });
 }
 for(const y of [.91,1.17,1.38])collar(1.873,y,.284,'y',.073);
@@ -740,9 +723,8 @@ function draw(ms){
  lastLevel=raw;
  returnDrain(t,v.V9?up:0,.38+raw*.59);
  floorDrain(t,v.V10?raw:0,.033);
- const rawFill=raw*.59+state.spillAmount*.13;
+ const rawFill=raw*.59;
  drawInlet(t,.38+rawFill);
- drawRawSpill(t,state.step===1&&state.tank&&state.spillAmount>0,state.spillAmount);
  drawRecirculation(t);
  fitSurface(tankFloor+up*(overflow.top-tankFloor));
  for(const [m,floor,fill] of [[lower,.38,rawFill],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){
