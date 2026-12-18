@@ -136,8 +136,13 @@ function fitSurface(height){
  waterPoints.needsUpdate=true;
 }
 const lower=box(-.21,.362,0,1.83,1,.796,liquid());
-const rawSpill=box(-.67,.74,.459,.085,.72,.012,material(0x168be8,.04,.16,{transparent:true,opacity:.82,depthWrite:false}));
-const rawSpillDrops=Array.from({length:4},()=>cyl(-.67,.5,.459,.009,.035,'y',material(0xa9edff,.02,.12,{emissive:0x174f78})));
+const spillSites=[...[-.9,-.45,0,.48].flatMap(x=>[[x,.459],[x,-.459]]),[-1.14,0],[.72,0]];
+const rawSpills=spillSites.map(([x,z])=>{
+ const side=Math.abs(x)>1;
+ const sheet=box(x,.74,z,side?.012:.085,.72,side?.11:.012,material(0x168be8,.04,.16,{transparent:true,opacity:.82,depthWrite:false}));
+ const drops=Array.from({length:3},()=>cyl(x,.5,z,.009,.035,'y',material(0xa9edff,.02,.12,{emissive:0x174f78})));
+ return {x,z,sheet,drops};
+});
 for(const x of [-1.165,.745])box(x,.731,0,.052,.804,.89,glass);
 box(-.21,.35,0,1.94,.05,.9,glass);
 box(-.21,.735,-.425,1.938,.8,.03,glass);
@@ -218,12 +223,14 @@ function drawInlet(t,surface){
    drop.position.y=1.225-height*phase*phase;
  });
 }
-function drawRawSpill(t,active){
- rawSpill.visible=active;
- rawSpillDrops.forEach((drop,i)=>{
+function drawRawSpill(t,active,amount){
+ rawSpills.forEach(({x,z,sheet,drops})=>{
+   sheet.visible=active;sheet.scale.y=.72*(.45+.55*amount);
+   drops.forEach((drop,i)=>{
    drop.visible=active;
-   const phase=(t*1.7+i/rawSpillDrops.length)%1;
-   drop.position.y=1.1-.7*phase;
+   const phase=(t*1.7+i/drops.length)%1;
+   drop.position.set(x+.012*Math.sin(t*5+i),1.1-.7*phase,z);
+ });
  });
 }
 for(const y of [.91,1.17,1.38])collar(1.873,y,.284,'y',.073);
@@ -736,7 +743,7 @@ function draw(ms){
  const rawOverflow=state.step===1&&state.tank&&v.V1;
  const rawFill=rawOverflow?.72:raw*.59;
  drawInlet(t,.38+rawFill);
- drawRawSpill(t,rawOverflow);
+ drawRawSpill(t,rawOverflow,state.spillAmount);
  drawRecirculation(t);
  fitSurface(tankFloor+up*(overflow.top-tankFloor));
  for(const [m,floor,fill] of [[lower,.38,rawFill],[upper,tankFloor,up*(overflow.top-tankFloor)],[level,.457,raw*.456]]){
