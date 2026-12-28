@@ -667,21 +667,19 @@ const ray=new T.Raycaster();
 function pick(e){
  const r=canvas.getBoundingClientRect();
  ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
- const id=ray.intersectObjects(hit,false)[0]?.object.userData.control;
- if(id==='關閉染料閥'&&(state.step!==resetStep||!opened.has('染料閥')))return;
- return id
+ return ray.intersectObjects(hit,false)[0]?.object.userData.control
 }
 let drag=null;
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,a:goal[5],b:goal[6],moved:false,
        wheel:canAdjustV5()&&pick(e)==='V5',dyeWheel:pick(e)==='染料旋鈕',
-       start:+$('flow').value,dyeStart:+$('dye').value};
+       start:+$('flow').value,dyeStart:state.dye};
 };
 canvas.onpointermove=e=>{
  if(!drag){
    const id=pick(e);
-   canvas.style.cursor=id==='V5'&&canAdjustV5()?'ns-resize':id==='染料旋鈕'?'ew-resize':id?'pointer':'grab';return
+   canvas.style.cursor=id==='V5'&&canAdjustV5()?'ns-resize':id==='染料旋鈕'&&canAdjustDye()?'ew-resize':id?'pointer':'grab';return
  }
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(Math.hypot(dx,dy)>4)drag.moved=true;
@@ -690,13 +688,13 @@ canvas.onpointermove=e=>{
    adjustV5(T.MathUtils.clamp(drag.start-dy*maxFlow/180,0,maxFlow));return
  }
  if(drag.moved&&drag.dyeWheel){
-   canvas.style.cursor='ew-resize';
-   setDye(T.MathUtils.clamp(drag.dyeStart+dx*100/150,0,100));updateFlow();notify(flowHint(),!!values().q&&values().d>60);return
+   canvas.style.cursor=canAdjustDye()?'ew-resize':'not-allowed';
+   adjustDye(T.MathUtils.clamp(drag.dyeStart+dx*100/150,0,100));return
  }
  if(drag.moved){canvas.style.cursor='grabbing';goal[5]=drag.a-dx*.009;goal[6]=T.MathUtils.clamp(drag.b+dy*.006,-.06,1.29)}
 };
 canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{if(drag&&!drag.moved){const id=pick(e);if(id==='injection')setView(id);else if(id==='染料旋鈕')action('關閉染料閥');else if(id)action(id)}drag=null;canvas.style.cursor='grab'};
+canvas.onpointerup=e=>{if(drag&&!drag.moved){const id=pick(e);if(id==='injection')setView(id);else if(id)action(id)}drag=null;canvas.style.cursor='grab'};
 canvas.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(e.deltaY*.001))},{passive:false});
 let previous=0,last='',until=0,lastLevel=-1;
 function draw(ms){

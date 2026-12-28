@@ -27,15 +27,30 @@ const v=state.valves;
 const upperShare=.5;
 function reservoirLevel(){return Math.max(0,state.totalWater-upperShare*state.upperLevel)}
 const resetOrder=['染料閥','V4','V3','V2'];
-const remainingValves=()=>resetOrder.filter(id=>opened.has(id));
-const opened=new Set();
+const remainingValves=()=>resetOrder.filter(id=>id==='染料閥'?state.dye>0:v[id]);
 function setValve(id,on){
- if(id!=='染料閥')v[id]=on;
- if(on)opened.add(id);else opened.delete(id);
+ v[id]=on;
 }
 function setDye(value){
  $('dye').value=value;
- setValve('染料閥',+$('dye').value>0);
+ state.dye=+$('dye').value;
+}
+function canAdjustDye(){return state.step===8}
+function adjustDye(value){
+ if(!canAdjustDye()){
+   $('dye').value=state.dye;
+   return notify(task()[0],true);
+ }
+ setDye(value);
+ updateFlow();
+ notify(flowHint(),!!values().q&&state.dye>60);
+}
+function checkClosed(){
+ const pending=['馬達','電源',...Object.keys(v)].filter(isOpen);
+ if(state.dye||+$('dye').value)pending.unshift('染料閥');
+ if(!pending.length)return true;
+ notify('尚未關閉：'+pending.join('、')+'。請先關閉後再檢查。',true);
+ return false;
 }
 // The animation and the valve interlocks use the same classroom time scale.
 const rawFillMs=5000,upperFillMs=7000,ventMs=2400;
@@ -49,7 +64,10 @@ function isFilling(){
  return state.step===6&&state.tank&&state.motor&&v.V2&&v.V4&&!state.upper;
 }
 function showLevels(){
- const raw=Math.ceil(reservoirLevel()*80),upper=Math.ceil(state.upperLevel*100);
+ // During filling, never display the target before it is reached. During
+ // drainage, keep a nonzero reading until the last water has left.
+ const raw=state.step===1?Math.floor(reservoirLevel()*80):Math.ceil(reservoirLevel()*80);
+ const upper=state.step===6?Math.floor(state.upperLevel*100):Math.ceil(state.upperLevel*100);
  const drainStage=state.step===drainStep;
  $('drainLevels').hidden=!drainStage;
  if(drainStage){
@@ -126,8 +144,8 @@ function toggleDrain(id){
  if(!v[id]){
    if(!state.totalWater)return notify(task()[0],true);
    if(id==='V9'&&!v.V10)return notify('順序不對，請先開 V10，再開 V9。',true);
- }else if(id==='V9'&&!state.upperLevel&&state.totalWater){
-   return notify('等原水儲槽也排空後，再關閉 V9 和 V10。',true);
+ }else if(state.totalWater>0){
+   return notify(!v.V9?'請保持 V10 開啟，再開 V9。':'兩槽水位都降至 0% 後，才能關閉 V9 和 V10。',true);
  }
  if(drainFrame!==null)cancelAnimationFrame(drainFrame);
  drainFrame=null;
@@ -161,7 +179,7 @@ function setV5(setting){
 }
 function values(){
  const flowing=state.motor&&v.V2&&v.V4&&state.upper&&!state.air&&!v.V7&&v.V5&&v.V6;
- return {q:flowing?+$('flow').value:0,d:+$('dye').value,temp:state.temp};
+ return {q:flowing?+$('flow').value:0,d:state.dye,temp:state.temp};
 }
 function compute({q,temp}){
  const Q=q/60000,A=Math.PI*.05**2/4,u=Q/A;
@@ -173,7 +191,7 @@ function flowData(){
 }
 function task(){
  switch(state.step){
- case 0:return ['確認 V1 至 V7、V9、V10 都在關閉位置，再開始補水。','檢查所有閥門'];
+ case 0:return ['確認電源、馬達、染料閥及 V1 至 V7、V9、V10 均已關閉，再開始補水。','檢查所有閥門'];
  case 1:
  if(state.tank)return ['水位已達八分滿，請關閉 V1。','V1'];
  if(v.V1)return ['原水儲槽補水中，關閉 V1 可暫停。目標為八分滿。',''];
@@ -230,6 +248,7 @@ function render(){
  return '<button data-action="'+n+'" class="'+(on?'on ':'')+(isNext(n)?'next':'')+'" aria-pressed="'+on+'" title="'+(names[n]||n)+' · '+label+'">'+(names[n]?'<i></i>':icon(n==='電源'?'power':'motor'))+n+'<small>'+(n==='V5'&&on?label:names[n]||label)+'</small></button>'
  }).join('');
  $('controls').hidden=s===8;$('observe').hidden=s!==8;
+ $('dye').disabled=!canAdjustDye();
  $('tempRead').textContent=s>=3?state.temp:'—';
  showLevels();
  $('airState').textContent=state.air?(v.V7?'排氣中':'待排氣'):'已排氣';
@@ -240,6 +259,11 @@ function render(){
 function advance(){state.step++;render();notify(task()[0]);if(state.step===7)window.setView?.('overflow');if(state.step===8)window.setView?.('meter');if(state.step===shutdownStep)window.setView?.('all');if(state.step===drainStep)window.setView?.('drain')}
 function action(a){
  const s=state.step;
+ if(a==='染料旋鈕'){
+   if(canAdjustDye())return notify('左右拖曳藍色旋鈕，或使用下方的染料閥滑桿調整開度。');
+   if(s!==resetStep||!state.dye)return notify(task()[0],true);
+   a='關閉染料閥';
+ }
  if((s===1&&a==='V1')||(s===6&&(a==='V2'||a==='V4')))return toggleFillValve(a);
  if(a==='V5'&&canAdjustV5())return adjustV5(v.V5?0:maxFlow/4);
  if(a==='V6'&&canAdjustV5()&&!v.V6&&!v.V5)
@@ -260,23 +284,23 @@ function action(a){
    return notify(id+' 已關閉。接著關閉 '+following+'。');
  }
  if(a==='V9'||a==='V10'){
-   if(s!==drainStep)return notify('請在第 12 步排水，先開 V10，再開 V9。',true);
+   if(s!==drainStep)return notify('第 12 步才能排水。'+task()[0],true);
    return toggleDrain(a);
  }
  if(!a||a!==task()[1]){
  let msg='請先完成「'+(steps[s]||'設備復歸')+'」。'+task()[0];
  if(s===resetStep||s===drainStep)msg=task()[0];
  else if(s===shutdownStep)msg='順序不對，請先關閉 '+task()[1]+'。';
- else if(a==='V7'&&!state.upper)msg='實驗水槽還沒注滿，水位達到溢流口後才能開 V7 排氣。';
+ else if(a==='V7'&&!state.upper)msg='實驗水槽注滿後才能開 V7 排氣。'+task()[0];
  else if(a==='V7'&&v.V7&&state.air)msg=task()[0];
  else if((a==='V5'||a==='V6')&&s<=7&&(state.air||v.V7))
-   msg=!state.upper?'請先注滿實驗水槽，再開 V7 排氣。':state.air?task()[0]:'請先關閉 V7，再開 V5、V6。';
- else if(a==='馬達'&&!state.tank)msg='原水儲槽未達八分滿，不能啟動馬達。';
- else if(a==='馬達'&&!v.V2&&s<5)msg='請先開啟 V2，確保馬達入口供水。';
- else if(a==='V4'&&s<6)msg='迴流尚未建立，請先完成馬達試車。';
+   msg=!state.upper?'注滿實驗水槽並排氣後才能回水。'+task()[0]:state.air?task()[0]:'請先關閉 V7，再開 V5、V6。';
+ else if(a==='馬達'&&s<5)msg='尚不能啟動馬達。'+task()[0];
+ else if(a==='V4'&&s<6)msg='馬達運轉後才能開 V4。'+task()[0];
  return notify(msg,true)
  }
  if(s===steps.length)return show('records');
+ if((s===0||s===drainStep)&&!checkClosed())return;
  if(s===8)return advance();
  if(s===2)state.temp=+$('temperature').value;
  if(a==='電源')state.power=!state.power;
@@ -316,7 +340,7 @@ function adjustV5(value){
  notify(state.step===7?task()[0]:flowHint());
 }
 $('flow').oninput=e=>adjustV5(e.target.value);
-$('dye').oninput=e=>{setDye(e.target.value);updateFlow();notify(flowHint(),!!values().q&&values().d>60)};
+$('dye').oninput=e=>adjustDye(e.target.value);
 $('record').onclick=()=>{
  const f=values(),j=$('judgment').value;
  if(!f.q)return notify(flowHint(),true);
@@ -380,7 +404,10 @@ function verify(){
  const hints=['確認公升換成立方公尺，分鐘換成秒。','內徑用公尺，先平方再乘 π ÷ 4。','用換算後的流量除以管截面積。','確認水溫所對應的黏度及單位。'];
  r.passed=true;
  document.querySelectorAll('.calc-row em').forEach((e,i)=>{
- const ok=r.answers[i]!==''&&Math.abs(+r.answers[i]-results[i])<=results[i]*.03;
+ const expected=results[i],answer=Number(r.answers[i]);
+ // Account for rounding in binary arithmetic only at the relative boundary.
+ const ok=r.answers[i]!==''&&(expected===0?answer===0:
+   Math.abs(answer-expected)<=expected*(.03+Number.EPSILON));
  e.textContent=ok?'✓ 正確':hints[i];e.className=ok?'ok':'';if(!ok)r.passed=false;
  });
  const re=results[3];
@@ -396,4 +423,4 @@ $('close').onclick=()=>panel.close();$('sim').onclick=()=>window.setView?.('all'
 $('tags').onclick=()=>{$('markers').hidden=!$('markers').hidden;$('tags').setAttribute('aria-pressed',String(!$('markers').hidden))};
 $('full').onclick=()=>{const full=document.body.classList.toggle('expand');$('steps').querySelector('.current').scrollIntoView({block:'nearest'});$('full').title=full?'返回引導':'展開畫面';$('full').setAttribute('aria-label',$('full').title)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.open&&document.body.classList.contains('expand'))$('full').click()});
-render();notify('請確認所有閥門皆已關閉。');
+setDye(0);render();notify(task()[0]);
