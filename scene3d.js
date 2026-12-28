@@ -453,7 +453,7 @@ function valve(id,x,y,z,axis='x'){
  for(let i=0;i<3;i++)box(0,0,0,.016,.204,.021,red,arm).rotation.z=i*pi/3
  }else{
  if(id==='V2')arm.scale.y=.65;
- if(id==='V7'||id==='V9'||id==='V10')arm.scale.y=.73;
+ if(id==='V7'||id==='V8'||id==='V9')arm.scale.y=.73;
  box(0,-.076,0,.041,.183,.023,chrome,arm);
  box(0,-.174,.004,.058,.181,.032,blue,arm);
  cyl(0,-.26,.004,.029,.032,'z',blue,arm);
@@ -467,23 +467,23 @@ valve('V3',1.055,1.176,.284);valve('V4',1.66,1.509,.284);
 valve('V5',-1.68,.5,.244,'y');valve('V6',-1.165,1.342,.244);
 valve('V7',teeX,2.758,teeZ,'y');
 valves.V7.rotation.z=-pi/2;
-// Gravity drains. V9 discharges inside the reservoir. V10 exits over a floor grate.
+// Gravity drains. V8 discharges inside the reservoir. V9 exits over a floor grate.
 const drainX=-.24,drainZ=.205,spoutY=1.235;
 cyl(drainX,tankFloor,drainZ,.088,.025,'y',chrome);
 cyl(drainX,tankFloor+.013,drainZ,.045,.004,'y',rubber);
 pipe([[drainX,tankFloor,drainZ],[drainX,spoutY,drainZ]],.047);
 collar(drainX,1.665,drainZ);
 cyl(drainX,spoutY,drainZ,.052,.036);
-valve('V9',drainX,1.46,drainZ,'y');
-valves.V9.rotation.z=-pi/2;
+valve('V8',drainX,1.46,drainZ,'y');
+valves.V8.rotation.z=-pi/2;
 const sewerX=.34,sewerZ=.895,sewerY=.143;
 pipe([[-.82,.39,.21],[-.82,.216,.21],[-.82,.216,sewerZ],[sewerX,.216,sewerZ],[sewerX,sewerY,sewerZ]],.042,chrome,.083);
 cyl(-.82,.378,.21,.082,.019,'y',chrome);
 cyl(-.82,.389,.21,.042,.008,'y',rubber);
 collar(-.62,.216,sewerZ,'x',.062);
 cyl(sewerX,sewerY,sewerZ,.047,.03);
-valve('V10',-.21,.216,sewerZ);
-valves.V10.rotation.z=pi;
+valve('V9',-.21,.216,sewerZ);
+valves.V9.rotation.z=pi;
 box(sewerX,.011,sewerZ,.52,.022,.36,gun);
 box(sewerX,.023,sewerZ,.46,.009,.306,rubber);
 for(let i=-5;i<=5;i++)box(sewerX+i*.04,.029,sewerZ,.017,.012,.3,chrome);
@@ -632,7 +632,7 @@ window.setView=name=>{
  if(name==='injection'&&view!=='injection')returnView=view;
  $('partNote').hidden=name!=='injection';
  $('inspect').hidden=!['all','tube'].includes(name)||state.step===drainStep;
- if(name==='drain'&&state.step===drainStep&&!state.upperLevel&&!v.V9&&v.V10)name='sewer';
+ if(name==='drain'&&state.step===drainStep&&!state.upperLevel&&!v.V8&&v.V9)name='sewer';
  view=name;goal=views[name].slice();zoom=1;
  document.querySelectorAll('button[data-view]').forEach(el=>el.classList.toggle('current',el.dataset.view===(name==='sewer'?'drain':name)));
 };
@@ -640,7 +640,7 @@ document.querySelectorAll('button[data-view]').forEach(el=>el.onclick=()=>setVie
 $('home').onclick=()=>setView('all');setView('all');
 function magnify(k){zoom=T.MathUtils.clamp(zoom*k,.44,1.5)}
 document.querySelectorAll('[data-zoom]').forEach(el=>el.onclick=()=>magnify(+el.dataset.zoom));
-const offsets={V1:[-1,29],V2:[-41,7],V3:[-48,-9],V4:[48,-14],V5:[-46,0],V6:[25,-29],V7:[38,-16],V9:[39,-18],V10:[-46,-19]};
+const offsets={V1:[-1,29],V2:[-41,7],V3:[-48,-9],V4:[48,-14],V5:[-46,0],V6:[25,-29],V7:[38,-16],V8:[39,-18],V9:[-46,-19]};
 const markers=Object.entries(valves).map(([id,arm])=>{
  const line=document.createElement('i'),button=document.createElement('button');
  button.dataset.action=id;button.textContent=id;button.title=id==='V7'?'玻璃管排氣閥':id==='V5'?'浮子流量計調流閥':names[id]+'閥';
@@ -652,7 +652,7 @@ function labels(){
  for(const {id,arm,button,line} of markers){
  arm.getWorldPosition(point).project(camera);
  const x=(point.x+1)*width/2,y=(1-point.y)*height/2;
- const hide=(view==='drain'&&id!=='V9'&&id!=='V10'||view==='sewer'&&id!=='V10'||(view==='overflow'&&id!=='V7')||view==='injection'||view==='tube'||(view==='vent'&&id!=='V7')||(view==='pump'&&!['V2','V3','V4'].includes(id))||(view==='meter'&&!['V5','V6'].includes(id))||x<4||x>width-4||y<10||y>height-8||Math.cos(params[5])<.25);
+ const hide=(view==='drain'&&id!=='V8'&&id!=='V9'||view==='sewer'&&id!=='V9'||(view==='overflow'&&id!=='V7')||view==='injection'||view==='tube'||(view==='vent'&&id!=='V7')||(view==='pump'&&!['V2','V3','V4'].includes(id))||(view==='meter'&&!['V5','V6'].includes(id))||x<4||x>width-4||y<10||y>height-8||Math.cos(params[5])<.25);
  line.hidden=button.hidden=hide;
  if(hide)continue;
  const [dx,dy]=offsets[id],k=compact?.67:1;
@@ -719,8 +719,8 @@ function draw(ms){
  camera.lookAt(x,y,z);camera.updateMatrixWorld();
  const raw=reservoirLevel(),up=state.upperLevel;
  lastLevel=raw;
- returnDrain(t,v.V9?up:0,.38+raw*.59);
- floorDrain(t,v.V10?raw:0,.033);
+ returnDrain(t,v.V8?up:0,.38+raw*.59);
+ floorDrain(t,v.V9?raw:0,.033);
  const rawFill=raw*.59;
  drawInlet(t,.38+rawFill);
  drawRecirculation(t);
@@ -732,8 +732,8 @@ function draw(ms){
  let angle=v[id]?(id==='V3'?pi/4:pi/2):0;
  if(id==='V1')angle=v.V1?0:-pi/2;
  if(id==='V7')angle=v.V7?-pi:-pi/2;
- if(id==='V9')angle=v.V9?0:-pi/2;
- if(id==='V10')angle=v.V10?pi/2:pi;
+ if(id==='V8')angle=v.V8?0:-pi/2;
+ if(id==='V9')angle=v.V9?pi/2:pi;
  if(id==='V5')angle=pi*2.5*$('flow').value/maxFlow;
  arm.rotation.z+=(angle-arm.rotation.z)*rate
  }

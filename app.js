@@ -15,7 +15,7 @@ const icons={
 function icon(name){return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 const viscosity={10:.001308,15:.001139,20:.001005,25:.000890,30:.000797,35:.000719,40:.000653};
-const names={V1:'補水',V2:'入口',V3:'迴流',V4:'進水',V5:'調流',V6:'回水',V7:'排氣',V9:'回排',V10:'排水'};
+const names={V1:'補水',V2:'入口',V3:'迴流',V4:'進水',V5:'調流',V6:'回水',V7:'排氣',V8:'回排',V9:'排水'};
 const state={step:0,valves:Object.fromEntries(Object.keys(names).map(n=>[n,false])),power:false,motor:false,totalWater:0,upperLevel:0,
  get tank(){return this.totalWater>=1},get upper(){return this.upperLevel>=1},air:true,ventStart:null,records:[],temp:20};
 const steps=['檢查閥門','原水儲槽補水','量測水溫','開啟馬達入口','建立迴流路徑','啟動試車','實驗水槽補水','玻璃管排氣與回水','自由觀察水流','關閉機台','關閉操作閥','排水與復歸'];
@@ -112,28 +112,28 @@ function toggleFillValve(id){
 }
 let drainFrame=null;
 function isDraining(){
- return (v.V9&&state.upperLevel>0)||(v.V10&&reservoirLevel()>0);
+ return (v.V8&&state.upperLevel>0)||(v.V9&&reservoirLevel()>0);
 }
 function drainTask(){
  if(state.totalWater>0){
-   if(!v.V10)return ['先開啟 V10，讓原水儲槽的水排入下水道。','V10'];
-   if(!v.V9)return ['保持 V10 開啟，再開 V9，讓實驗水槽的水流回原水儲槽。','V9'];
+   if(!v.V9)return ['先開啟 V9，讓原水儲槽的水排入下水道。','V9'];
+   if(!v.V8)return ['保持 V9 開啟，再開 V8，讓實驗水槽的水流回原水儲槽。','V8'];
    return [state.upperLevel?'原水儲槽正同時接水、排水。等兩槽水位都降至 0%。':'實驗水槽已排空，等待原水儲槽排完剩餘的水。',null];
  }
- if(v.V9&&v.V10)return ['兩槽已排空，請關閉 V9 和 V10。','V9'];
- if(v.V9||v.V10){
-   const id=v.V9?'V9':'V10';
+ if(v.V8&&v.V9)return ['兩槽已排空，請關閉 V8 和 V9。','V8'];
+ if(v.V8||v.V9){
+   const id=v.V8?'V8':'V9';
    return ['兩槽已排空，請關閉 '+id+'。',id];
  }
  return ['兩槽已排空，所有閥門均已關閉。請確認設備復歸。','復歸檢查'];
 }
-// Integrate the two outlets together. Only V10 removes water from the system.
+// Integrate the two outlets together. Only V9 removes water from the system.
 // Short substeps keep the transfer stable when the browser skips frames.
 function drainWater(elapsed){
  while(elapsed>0&&isDraining()){
    const dt=Math.min(elapsed,20);
-   if(v.V9)state.upperLevel=Math.max(0,Math.sqrt(state.upperLevel)-dt/7500)**2;
-   if(v.V10){
+   if(v.V8)state.upperLevel=Math.max(0,Math.sqrt(state.upperLevel)-dt/7500)**2;
+   if(v.V9){
      const remaining=Math.max(0,Math.sqrt(reservoirLevel())-dt/12500)**2;
      state.totalWater=upperShare*state.upperLevel+remaining;
    }
@@ -143,14 +143,14 @@ function drainWater(elapsed){
 function toggleDrain(id){
  if(!v[id]){
    if(!state.totalWater)return notify(task()[0],true);
-   if(id==='V9'&&!v.V10)return notify('順序不對，請先開 V10，再開 V9。',true);
+   if(id==='V8'&&!v.V9)return notify('順序不對，請先開 V9，再開 V8。',true);
  }else if(state.totalWater>0){
-   return notify(!v.V9?'請保持 V10 開啟，再開 V9。':'兩槽水位都降至 0% 後，才能關閉 V9 和 V10。',true);
+   return notify(!v.V8?'請保持 V9 開啟，再開 V8。':'兩槽水位都降至 0% 後，才能關閉 V8 和 V9。',true);
  }
  if(drainFrame!==null)cancelAnimationFrame(drainFrame);
  drainFrame=null;
  setValve(id,!v[id]);
- window.setView?.(v.V9||state.upperLevel?'drain':'sewer');
+ window.setView?.(v.V8||state.upperLevel?'drain':'sewer');
  render();notify(task()[0]);
  if(!isDraining())return;
  let previous=performance.now();
@@ -191,7 +191,7 @@ function flowData(){
 }
 function task(){
  switch(state.step){
- case 0:return ['確認電源、馬達、染料閥及 V1 至 V7、V9、V10 均已關閉，再開始補水。','檢查所有閥門'];
+ case 0:return ['確認電源、馬達、染料閥及 V1 至 V9 均已關閉，再開始補水。','檢查所有閥門'];
  case 1:
  if(state.tank)return ['水位已達八分滿，請關閉 V1。','V1'];
  if(v.V1)return ['原水儲槽補水中，關閉 V1 可暫停。目標為八分滿。',''];
@@ -283,7 +283,7 @@ function action(a){
    render();
    return notify(id+' 已關閉。接著關閉 '+following+'。');
  }
- if(a==='V9'||a==='V10'){
+ if(a==='V8'||a==='V9'){
    if(s!==drainStep)return notify('第 12 步才能排水。'+task()[0],true);
    return toggleDrain(a);
  }
